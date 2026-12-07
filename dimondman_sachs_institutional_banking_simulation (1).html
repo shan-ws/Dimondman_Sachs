@@ -1,0 +1,1889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dimondman Sachs — Institutional Banking Simulation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #070A12;
+            color: #F3F4F6;
+            overflow-x: hidden;
+            user-select: none;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #070A12; }
+        ::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+        @keyframes tickerScroll {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+        .ticker-track {
+            display: flex;
+            width: max-content;
+            animation: tickerScroll 40s linear infinite;
+        }
+        .ticker-track:hover { animation-play-state: paused; }
+
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(1.2); }
+        }
+        .live-dot { animation: pulseGlow 2s infinite ease-in-out; }
+
+        .bank-card {
+            background: linear-gradient(145deg, rgba(16, 22, 36, 0.94) 0%, rgba(10, 14, 24, 0.98) 100%);
+            border: 1px solid rgba(59, 130, 246, 0.16);
+            box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.6);
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .bank-card:hover { border-color: rgba(59, 130, 246, 0.35); }
+
+        .vault-hero {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(6, 78, 59, 0.25) 100%);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            box-shadow: 0 0 25px rgba(16, 185, 129, 0.1);
+        }
+
+        .btn-interactive {
+            transition: transform 0.1s ease, filter 0.15s ease, background-color 0.15s ease;
+        }
+        .btn-interactive:active { transform: scale(0.97); }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #3B82F6;
+            cursor: pointer;
+            margin-top: -5px;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.7);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #1E293B;
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-blue-500 selection:text-white">
+
+    <!-- Top Live Market Wire -->
+    <div class="bg-[#05070D] border-b border-blue-950/70 py-1.5 overflow-hidden text-xs font-mono relative z-30">
+        <div class="flex items-center">
+            <div class="bg-blue-600/20 text-blue-400 font-bold px-3 py-0.5 border-r border-blue-800/50 flex items-center gap-2 shrink-0">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+                <span>BLOOMBERG WIRE</span>
+            </div>
+            <div class="overflow-hidden w-full">
+                <div id="news-ticker" class="ticker-track gap-12 text-gray-300"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Executive KPI Header -->
+    <header class="bg-[#0B101D]/95 backdrop-blur-md border-b border-slate-800/90 sticky top-0 z-20 px-4 py-3 lg:px-8">
+        <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-4">
+            
+            <!-- Brand & Rank -->
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-blue-500/20 border border-blue-400/30">
+                    <i class="fa-solid fa-gem text-white text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-extrabold text-lg tracking-tight text-white">DIMONDMAN SACHS</h1>
+                        <span id="bank-tier-badge" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                            Boutique Firm
+                        </span>
+                    </div>
+                    <p class="text-xs text-gray-400 font-medium" id="quarter-display">Year 1 • Q1 • Bull Expansion</p>
+                </div>
+
+                <!-- Mobile Quick Actions -->
+                <div class="flex xl:hidden items-center gap-2 ml-2">
+                    <button onclick="toggleSound()" class="p-2.5 rounded-xl bg-slate-800 text-gray-300 border border-slate-700 btn-interactive" title="Toggle Audio">
+                        <i id="sound-icon-mobile" class="fa-solid fa-volume-high text-xs"></i>
+                    </button>
+                    <button onclick="advanceQuarter()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg flex items-center gap-1.5 btn-interactive">
+                        <span>Next Qtr</span>
+                        <i class="fa-solid fa-forward-step"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Center KPI Strip -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 flex-1 max-w-4xl">
+                <div class="vault-hero rounded-xl px-3.5 py-2 flex flex-col justify-center">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-300 flex items-center justify-between">
+                        <span>Bank Cash</span>
+                        <i class="fa-solid fa-vault text-emerald-400"></i>
+                    </div>
+                    <div id="kpi-cash" class="font-mono font-extrabold text-base sm:text-lg text-white tracking-tight">$50.00M</div>
+                    <div class="text-[10px] text-emerald-400/80 font-mono">Available Liquidity</div>
+                </div>
+
+                <div class="bg-[#101625] border border-slate-800 rounded-xl px-3.5 py-2 flex flex-col justify-center">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center justify-between">
+                        <span>Total Assets</span>
+                        <i class="fa-solid fa-landmark text-blue-400"></i>
+                    </div>
+                    <div id="kpi-total-assets" class="font-mono font-extrabold text-base sm:text-lg text-blue-300">$70.00M</div>
+                    <div class="text-[10px] text-gray-500 font-mono">Cash + Loans + Trading</div>
+                </div>
+
+                <div class="bg-[#101625] border border-slate-800 rounded-xl px-3.5 py-2 flex flex-col justify-center">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center justify-between">
+                        <span>Client AUM</span>
+                        <i class="fa-solid fa-layer-group text-purple-400"></i>
+                    </div>
+                    <div id="kpi-aum" class="font-mono font-extrabold text-base sm:text-lg text-purple-300">$100.00M</div>
+                    <div id="kpi-profit" class="text-[10px] font-mono text-emerald-400">Est. Qtr Net: +$1.40M</div>
+                </div>
+
+                <div class="bg-[#101625] border border-slate-800 rounded-xl px-3.5 py-2 flex flex-col justify-center">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center justify-between">
+                        <span>Reputation</span>
+                        <span id="kpi-rep" class="font-mono font-bold text-amber-400">35 / 100</span>
+                    </div>
+                    <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden my-1.5">
+                        <div id="rep-bar" class="bg-gradient-to-r from-amber-500 to-yellow-300 h-full rounded-full transition-all duration-500" style="width: 35%"></div>
+                    </div>
+                    <div class="text-[10px] text-gray-500 font-mono truncate" id="header-tier-goal">Goal: $150M Cash</div>
+                </div>
+            </div>
+
+            <!-- Desktop Controls -->
+            <div class="hidden xl:flex items-center gap-2.5 shrink-0">
+                <button id="btn-sound" onclick="toggleSound()" class="p-3 rounded-xl bg-[#101625] hover:bg-slate-800 text-gray-300 border border-slate-800 btn-interactive" title="Toggle Sound Effects">
+                    <i id="sound-icon" class="fa-solid fa-volume-high text-sm"></i>
+                </button>
+                <button id="btn-help" onclick="toggleModal('guide-modal')" class="p-3 rounded-xl bg-[#101625] hover:bg-slate-800 text-blue-400 border border-slate-800 btn-interactive" title="Managing Director's Guide">
+                    <i class="fa-solid fa-circle-question text-sm"></i>
+                </button>
+                <button id="btn-advance-quarter" onclick="advanceQuarter()" class="px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 border border-emerald-400/30 flex items-center gap-2 btn-interactive">
+                    <span>Advance Quarter</span>
+                    <i class="fa-solid fa-forward-step"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Horizontal Division Navigation Bar -->
+    <div class="bg-[#090D18] border-b border-slate-800/90 px-4 lg:px-8 sticky top-[76px] z-10">
+        <div class="max-w-[1440px] mx-auto flex items-center justify-between gap-4 overflow-x-auto py-2.5">
+            <nav class="flex items-center gap-1.5 sm:gap-2">
+                <button onclick="switchTab('overview')" id="nav-overview" class="nav-btn active flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all bg-blue-600/20 text-blue-300 border border-blue-500/40 shrink-0">
+                    <i class="fa-solid fa-compass"></i>
+                    <span>Executive Suite</span>
+                </button>
+
+                <button onclick="switchTab('ib')" id="nav-ib" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all text-gray-400 hover:text-white hover:bg-slate-800/60 border border-transparent shrink-0">
+                    <i class="fa-solid fa-handshake-angle text-amber-400"></i>
+                    <span>Investment Banking</span>
+                    <span id="badge-ib-deals" class="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.2 rounded font-mono">3</span>
+                </button>
+
+                <button onclick="switchTab('corporate')" id="nav-corporate" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all text-gray-400 hover:text-white hover:bg-slate-800/60 border border-transparent shrink-0">
+                    <i class="fa-solid fa-city text-emerald-400"></i>
+                    <span>Corporate Banking</span>
+                    <span id="badge-corp-loans" class="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded font-mono">2</span>
+                </button>
+
+                <button onclick="switchTab('portfolio')" id="nav-portfolio" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all text-gray-400 hover:text-white hover:bg-slate-800/60 border border-transparent shrink-0">
+                    <i class="fa-solid fa-chart-pie text-cyan-400"></i>
+                    <span>Portfolio Mgmt</span>
+                </button>
+
+                <button onclick="switchTab('asset')" id="nav-asset" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all text-gray-400 hover:text-white hover:bg-slate-800/60 border border-transparent shrink-0">
+                    <i class="fa-solid fa-gem text-purple-400"></i>
+                    <span>Asset Management</span>
+                </button>
+
+                <button onclick="switchTab('books')" id="nav-books" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all text-gray-400 hover:text-white hover:bg-slate-800/60 border border-transparent shrink-0">
+                    <i class="fa-solid fa-scale-balanced text-indigo-400"></i>
+                    <span>Balance Sheet & Books</span>
+                </button>
+            </nav>
+
+            <!-- Live Client Deal Room Trigger -->
+            <button onclick="openDealRoom()" id="nav-dealroom" class="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 shrink-0 btn-interactive">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+                <i class="fa-solid fa-comments-dollar"></i>
+                <span>Client Deal Room</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 max-w-[1440px] w-full mx-auto px-4 py-6 lg:px-8">
+        <main class="w-full">
+
+            <!-- Persistent Subpage Navigation & Exit Bar -->
+            <div id="subpage-nav-bar" class="hidden mb-5 bg-[#0E131F] border border-slate-800 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <button onclick="goBack()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-gray-200 border border-slate-700 text-xs font-bold flex items-center gap-2 btn-interactive">
+                        <i class="fa-solid fa-arrow-left text-blue-400"></i>
+                        <span>Back</span>
+                    </button>
+                    <div class="flex items-center gap-2 text-xs">
+                        <button onclick="switchTab('overview')" class="text-gray-400 hover:text-white transition">Executive Suite</button>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-gray-600"></i>
+                        <span id="breadcrumb-current" class="font-bold text-white">Investment Banking</span>
+                    </div>
+                </div>
+                <button onclick="switchTab('overview')" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold flex items-center gap-2 btn-interactive">
+                    <span>Exit to Executive Suite</span>
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </button>
+            </div>
+
+            <!-- ========================================================= -->
+            <!-- TAB 1: EXECUTIVE SUITE (OVERVIEW)                         -->
+            <!-- ========================================================= -->
+            <section id="tab-overview" class="tab-content space-y-6">
+                <!-- Executive Header & Macro Strip -->
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+                    <div class="lg:col-span-3 bank-card rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden">
+                        <div class="absolute right-0 top-0 w-72 h-72 bg-blue-500/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none"></div>
+                        <div class="relative z-10">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[11px] font-bold uppercase tracking-widest text-blue-400">Institutional Command</span>
+                                <span class="text-gray-600">•</span>
+                                <span id="macro-cycle" class="text-xs font-bold text-emerald-400">Bull Market Expansion</span>
+                            </div>
+                            <h2 class="text-2xl font-extrabold text-white mt-1">Dimondman Sachs Executive Suite</h2>
+                            <p class="text-xs text-gray-400 mt-1.5 max-w-2xl leading-relaxed">
+                                Allocate your <span id="overview-inline-cash" class="text-emerald-400 font-mono font-bold">$50.00M</span> treasury across high-fee Investment Banking M&A/IPO mandates, Corporate Credit facilities, Proprietary Trading Desks, and Institutional Asset Management.
+                            </p>
+                        </div>
+                        <button onclick="upgradeBankInfrastructure()" id="btn-upgrade-bank" class="relative z-10 px-4 py-3 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 text-xs font-bold flex flex-col items-center justify-center shrink-0 btn-interactive">
+                            <span class="flex items-center gap-1.5"><i class="fa-solid fa-microchip"></i> Upgrade Quant Desk (Lvl <span id="quant-level">1</span>)</span>
+                            <span id="upgrade-cost-label" class="font-mono text-white mt-0.5">Cost: $15.00M</span>
+                        </button>
+                    </div>
+
+                    <!-- Macro Policy Box -->
+                    <div class="bank-card rounded-2xl p-5 flex flex-col justify-center space-y-2.5 text-xs">
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-400">Fed Funds Rate</span>
+                            <span id="macro-rate" class="font-mono font-bold text-white">4.25%</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-400">Default Risk Index</span>
+                            <span id="macro-default" class="font-mono text-amber-400">Low (1.8%)</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-400">Tier 1 Capital Ratio</span>
+                            <span id="kpi-car" class="font-mono text-emerald-400">22.4%</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-400">Next Tier Milestone</span>
+                            <span id="macro-goal" class="font-mono text-blue-400">$150M Cash</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 Core Divisions Summary Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <!-- IB Division Card -->
+                    <div class="bank-card rounded-2xl p-5 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center justify-center">
+                                    <i class="fa-solid fa-handshake-angle"></i>
+                                </span>
+                                <span class="text-[11px] font-mono text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-full">Advisory & IPO</span>
+                            </div>
+                            <h3 class="font-bold text-base text-white">Investment Banking</h3>
+                            <p class="text-xs text-gray-400 mt-1">Pitch M&A buyouts, tech IPOs, and restructuring mandates for massive upfront advisory fees.</p>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between">
+                            <div class="text-xs">
+                                <span class="text-gray-400">Active Pipeline:</span>
+                                <span id="ov-ib-count" class="font-mono font-bold text-white ml-1">3 Deals</span>
+                            </div>
+                            <button onclick="switchTab('ib')" class="text-xs font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1">
+                                <span>Enter Desk</span> <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Corporate Banking Card -->
+                    <div class="bank-card rounded-2xl p-5 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center">
+                                    <i class="fa-solid fa-city"></i>
+                                </span>
+                                <span class="text-[11px] font-mono text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-full">Credit & Debt</span>
+                            </div>
+                            <h3 class="font-bold text-base text-white">Corporate Banking</h3>
+                            <p class="text-xs text-gray-400 mt-1">Underwrite syndicated loans & revolving credit lines. Earn quarterly interest spread vs. default risk.</p>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between">
+                            <div class="text-xs">
+                                <span class="text-gray-400">Loan Book:</span>
+                                <span id="ov-loan-book" class="font-mono font-bold text-emerald-400 ml-1">$15.00M</span>
+                            </div>
+                            <button onclick="switchTab('corporate')" class="text-xs font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
+                                <span>Credit Desk</span> <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Portfolio Management Card -->
+                    <div class="bank-card rounded-2xl p-5 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 flex items-center justify-center">
+                                    <i class="fa-solid fa-chart-pie"></i>
+                                </span>
+                                <span class="text-[11px] font-mono text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded-full">Prop Desk</span>
+                            </div>
+                            <h3 class="font-bold text-base text-white">Portfolio Management</h3>
+                            <p class="text-xs text-gray-400 mt-1">Deploy bank treasury capital across Equities, Sovereign Bonds, Private Credit & Commodities.</p>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between">
+                            <div class="text-xs">
+                                <span class="text-gray-400">Deployed:</span>
+                                <span id="ov-port-val" class="font-mono font-bold text-cyan-400 ml-1">$5.00M</span>
+                            </div>
+                            <button onclick="switchTab('portfolio')" class="text-xs font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-1">
+                                <span>Allocate</span> <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Asset Management Card -->
+                    <div class="bank-card rounded-2xl p-5 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-400 border border-purple-500/30 flex items-center justify-center">
+                                    <i class="fa-solid fa-gem"></i>
+                                </span>
+                                <span class="text-[11px] font-mono text-purple-300 bg-purple-500/10 px-2 py-0.5 rounded-full">Fiduciary Funds</span>
+                            </div>
+                            <h3 class="font-bold text-base text-white">Asset Management</h3>
+                            <p class="text-xs text-gray-400 mt-1">Launch institutional funds, attract Sovereign Wealth AUM, and collect management & carry fees.</p>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between">
+                            <div class="text-xs">
+                                <span class="text-gray-400">Total AUM:</span>
+                                <span id="ov-aum-val" class="font-mono font-bold text-purple-400 ml-1">$100.00M</span>
+                            </div>
+                            <button onclick="switchTab('asset')" class="text-xs font-bold text-purple-400 hover:text-purple-300 flex items-center gap-1">
+                                <span>Manage Funds</span> <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Executive Activity Ledger & Interactive Deal Room Banner -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    <div class="lg:col-span-2 bank-card rounded-2xl p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                                <i class="fa-solid fa-clock-rotate-left text-blue-400"></i>
+                                <span>Executive Wire & Quarterly Audit Log</span>
+                            </h3>
+                            <span class="text-[11px] text-gray-400 font-mono">Real-Time Feed</span>
+                        </div>
+                        <div id="activity-feed" class="space-y-2.5 max-h-64 overflow-y-auto pr-1 text-xs">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Interactive Deal Room Quick Launch -->
+                    <div class="bank-card rounded-2xl p-5 flex flex-col justify-between border-indigo-500/30 bg-gradient-to-br from-indigo-950/30 to-slate-900">
+                        <div>
+                            <div class="flex items-center gap-2 text-indigo-400 text-xs font-bold uppercase tracking-wider mb-2">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+                                <span>VIP Client Negotiation</span>
+                            </div>
+                            <h3 class="font-bold text-lg text-white">Live Client Deal Room</h3>
+                            <p class="text-xs text-gray-300 mt-2 leading-relaxed">
+                                Fortune 500 CEOs and Sovereign Wealth Directors are waiting to negotiate bespoke M&A advisory fees, credit covenants, and LP fund commitments with Dimondman Sachs in real time.
+                            </p>
+                        </div>
+                        <button onclick="openDealRoom()" class="mt-5 w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 btn-interactive">
+                            <i class="fa-solid fa-comments-dollar"></i>
+                            <span>Enter Client Deal Room</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================================= -->
+            <!-- TAB 2: INVESTMENT BANKING (M&A / IPO / ADVISORY)          -->
+            <!-- ========================================================= -->
+            <section id="tab-ib" class="tab-content hidden space-y-5">
+                <div class="bank-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-handshake-angle text-amber-400"></i>
+                            <span>Investment Banking — M&A & Capital Markets</span>
+                        </h2>
+                        <p class="text-xs text-gray-400 mt-1">Select your pitch strategy before bidding. Higher Reputation & Quant Desk levels dramatically boost mandate win probability.</p>
+                    </div>
+                    <button onclick="refreshIBPipeline()" class="px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center gap-2 shrink-0 btn-interactive">
+                        <i class="fa-solid fa-rotate"></i>
+                        <span>Source New Mandates ($2M)</span>
+                    </button>
+                </div>
+
+                <div id="ib-deals-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    <!-- Populated via JS -->
+                </div>
+            </section>
+
+            <!-- ========================================================= -->
+            <!-- TAB 3: CORPORATE BANKING (SYNDICATED LOANS & CREDIT)      -->
+            <!-- ========================================================= -->
+            <section id="tab-corporate" class="tab-content hidden space-y-5">
+                <div class="bank-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-city text-emerald-400"></i>
+                            <span>Corporate Banking — Institutional Credit & Treasury</span>
+                        </h2>
+                        <p class="text-xs text-gray-400 mt-1">Underwrite corporate term loans and revolving credit facilities. Balance high yield spreads against borrower credit ratings.</p>
+                    </div>
+                    <div class="flex items-center gap-3 bg-slate-900/90 border border-slate-800 rounded-xl px-4 py-2 text-xs">
+                        <div>
+                            <div class="text-gray-400 text-[10px] uppercase">Active Loan Book</div>
+                            <div id="corp-total-loaned" class="font-mono font-bold text-emerald-400 text-sm">$15.00M</div>
+                        </div>
+                        <div class="h-6 w-px bg-slate-800"></div>
+                        <div>
+                            <div class="text-gray-400 text-[10px] uppercase">Quarterly Interest</div>
+                            <div id="corp-qtr-interest" class="font-mono font-bold text-white text-sm">+$0.32M</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Available Credit Requests -->
+                <div>
+                    <h3 class="text-sm font-bold text-gray-300 uppercase tracking-wider mb-3">Underwriting Queue (New Borrower Requests)</h3>
+                    <div id="corp-requests-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+
+                <!-- Active Loan Book Table -->
+                <div class="bank-card rounded-2xl p-5">
+                    <h3 class="text-sm font-bold text-white mb-3">Active Corporate Loan Facilities</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="border-b border-slate-800 text-gray-400 uppercase text-[10px]">
+                                    <th class="pb-2.5">Corporate Borrower</th>
+                                    <th class="pb-2.5">Credit Rating</th>
+                                    <th class="pb-2.5">Principal</th>
+                                    <th class="pb-2.5">Annual Rate</th>
+                                    <th class="pb-2.5">Remaining Term</th>
+                                    <th class="pb-2.5 text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="active-loans-tbody" class="divide-y divide-slate-800/60">
+                                <!-- Populated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================================= -->
+            <!-- TAB 4: PORTFOLIO MANAGEMENT (PROPRIETARY MARKETS DESK)    -->
+            <!-- ========================================================= -->
+            <section id="tab-portfolio" class="tab-content hidden space-y-5">
+                <div class="bank-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-chart-pie text-cyan-400"></i>
+                            <span>Portfolio Management — Proprietary Capital Allocation</span>
+                        </h2>
+                        <p class="text-xs text-gray-400 mt-1">Deploy bank treasury cash across multi-asset classes. Rebalance dynamically based on Federal Reserve rates and macro cycles.</p>
+                    </div>
+                    <div class="flex items-center gap-4 bg-slate-900/90 border border-slate-800 rounded-xl px-4 py-2 text-xs">
+                        <div>
+                            <div class="text-gray-400 text-[10px] uppercase">Total Prop Portfolio</div>
+                            <div id="port-total-value" class="font-mono font-bold text-cyan-400 text-sm">$5.00M</div>
+                        </div>
+                        <div class="h-6 w-px bg-slate-800"></div>
+                        <div>
+                            <div class="text-gray-400 text-[10px] uppercase">Cumulative P&L</div>
+                            <div id="port-total-pnl" class="font-mono font-bold text-emerald-400 text-sm">+$0.00M</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="portfolio-assets-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <!-- Populated via JS -->
+                </div>
+            </section>
+
+            <!-- ========================================================= -->
+            <!-- TAB 5: ASSET MANAGEMENT (FIDUCIARY INSTITUTIONAL FUNDS)   -->
+            <!-- ========================================================= -->
+            <section id="tab-asset" class="tab-content hidden space-y-5">
+                <div class="bank-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-gem text-purple-400"></i>
+                            <span>Asset Management — Institutional Funds & Wealth</span>
+                        </h2>
+                        <p class="text-xs text-gray-400 mt-1">Manage institutional LP capital, set management/performance fees, and launch new flagship funds as Reputation grows.</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button onclick="launchMarketingRoadshow()" class="px-4 py-2.5 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/40 text-xs font-bold flex items-center gap-2 btn-interactive">
+                            <i class="fa-solid fa-bullhorn"></i>
+                            <span>LP Capital Roadshow ($4M)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="asset-funds-grid" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <!-- Populated via JS -->
+                </div>
+            </section>
+
+            <!-- ========================================================= -->
+            <!-- TAB 6: BALANCE SHEET & LEDGER                             -->
+            <!-- ========================================================= -->
+            <section id="tab-books" class="tab-content hidden space-y-5">
+                <div class="bank-card rounded-2xl p-6">
+                    <h2 class="text-xl font-bold text-white flex items-center gap-2 mb-1">
+                        <i class="fa-solid fa-scale-balanced text-indigo-400"></i>
+                        <span>Dimondman Sachs Consolidated Balance Sheet & P&L</span>
+                    </h2>
+                    <p class="text-xs text-gray-400 mb-6">Audited institutional statement of financial condition and quarterly revenue breakdown.</p>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Assets & Liabilities -->
+                        <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-5 space-y-3 text-xs">
+                            <h3 class="font-bold text-sm text-blue-300 uppercase tracking-wider border-b border-slate-800 pb-2">Balance Sheet Assets</h3>
+                            <div class="flex justify-between">
+                                <span class="text-gray-400">Cash & Central Bank Reserves</span>
+                                <span id="bs-cash" class="font-mono font-bold text-emerald-400">$50.00M</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-400">Corporate Loan Portfolio</span>
+                                <span id="bs-loans" class="font-mono font-bold text-white">$15.00M</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-400">Proprietary Trading Securities</span>
+                                <span id="bs-securities" class="font-mono font-bold text-white">$5.00M</span>
+                            </div>
+                            <div class="flex justify-between pt-2 border-t border-slate-800 font-bold text-sm">
+                                <span class="text-white">Total Bank Balance Sheet</span>
+                                <span id="bs-total" class="font-mono text-blue-400">$70.00M</span>
+                            </div>
+                            <div class="flex justify-between pt-2 text-purple-300">
+                                <span>Off-Balance Sheet Fiduciary AUM</span>
+                                <span id="bs-aum" class="font-mono font-bold">$100.00M</span>
+                            </div>
+                        </div>
+
+                        <!-- Quarterly Income Statement -->
+                        <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-5 space-y-3 text-xs">
+                            <h3 class="font-bold text-sm text-emerald-300 uppercase tracking-wider border-b border-slate-800 pb-2">Last Quarter Income Statement</h3>
+                            <div class="flex justify-between">
+                                <span class="text-gray-400">Investment Banking Advisory Fees</span>
+                                <span id="pnl-ib" class="font-mono text-amber-400">$0.00M</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-400">Corporate Net Interest Income</span>
+                                <span id="pnl-corp" class="font-mono text-emerald-400">$0.32M</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-400">Proprietary Trading Gains/Loss</span>
+                                <span id="pnl-port" class="font-mono text-cyan-400">$0.10M</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-400">Asset Management & Carry Fees</span>
+                                <span id="pnl-am" class="font-mono text-purple-400">$0.50M</span>
+                            </div>
+                            <div class="flex justify-between text-rose-400">
+                                <span>Operating Overhead & Quant Tech</span>
+                                <span id="pnl-opex" class="font-mono">-$0.40M</span>
+                            </div>
+                            <div class="flex justify-between pt-2 border-t border-slate-800 font-bold text-sm">
+                                <span class="text-white">Net Quarterly Profit</span>
+                                <span id="pnl-net" class="font-mono text-emerald-400">+$0.52M</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: LIVE CLIENT DEAL ROOM (NEGOTIATION & DUE DILIGENCE CHAT)     -->
+    <!-- ===================================================================== -->
+    <div id="dealroom-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bank-card rounded-2xl max-w-4xl w-full border-indigo-500/40 overflow-hidden flex flex-col max-h-[92vh]">
+            <!-- Modal Header -->
+            <div class="bg-indigo-950/60 border-b border-indigo-500/30 px-6 py-4 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-600/30 border border-indigo-400/40 flex items-center justify-center text-indigo-300 shrink-0">
+                        <i class="fa-solid fa-comments-dollar"></i>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 id="chat-deal-title" class="font-bold text-white text-base">Executive Client Deal Room</h3>
+                            <span id="chat-division-badge" class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">Investment Banking</span>
+                            <span id="chat-confidence-badge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Close Odds: 75%</span>
+                        </div>
+                        <p id="dealroom-subtitle" class="text-xs text-indigo-300 mt-0.5">Live Institutional Due Diligence</p>
+                    </div>
+                </div>
+                <button onclick="closeDealChat()" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-gray-300 shrink-0">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Two-Panel Body: Left = Financial Metrics Sheet | Right = Live CFO Chat -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 flex-1 overflow-y-auto">
+                <!-- Left Panel: Counterparty & Live Financial Metrics -->
+                <div class="lg:col-span-5 bg-[#090D18] border-b lg:border-b-0 lg:border-r border-slate-800 p-5 space-y-4">
+                    <div id="dealroom-client-card" class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5">
+                        <!-- Counterparty summary -->
+                    </div>
+
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2 flex items-center justify-between">
+                            <span>Audited Financial Metrics</span>
+                            <span class="text-blue-400 font-mono">LTM / Pro-Forma</span>
+                        </div>
+                        <div id="chat-metrics-grid" class="grid grid-cols-2 gap-2 text-xs">
+                            <!-- 4 key financial metrics -->
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-3.5 space-y-2 text-xs">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Deal Term Sheet</div>
+                        <div id="chat-economics-box" class="space-y-1.5">
+                            <!-- Transaction economics -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Panel: Live Interactive Negotiation Chat -->
+                <div class="lg:col-span-7 flex flex-col justify-between p-5 bg-[#070A12] min-h-[360px]">
+                    <div id="dealroom-chat-stream" class="space-y-3 overflow-y-auto max-h-64 pr-1 text-xs mb-4">
+                        <!-- Chat messages -->
+                    </div>
+
+                    <div class="space-y-3 pt-3 border-t border-slate-800/80">
+                        <div>
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Discuss Financial Metrics & Covenants</div>
+                            <div id="dealroom-metric-pills" class="flex flex-wrap gap-1.5">
+                                <!-- Quick metric topic buttons -->
+                            </div>
+                        </div>
+
+                        <form onsubmit="handleChatSubmit(event)" class="flex items-center gap-2">
+                            <input id="dealroom-chat-input" type="text" placeholder="Ask CFO about EBITDA, DCF, DSCR, leverage, or fees..." class="flex-1 bg-slate-900 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-gray-500 outline-none">
+                            <button type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shrink-0 btn-interactive">
+                                <i class="fa-solid fa-paper-plane"></i>
+                            </button>
+                        </form>
+
+                        <!-- Final Decision: Deal or Walk Away -->
+                        <div class="grid grid-cols-2 gap-2.5 pt-2">
+                            <button onclick="walkAwayFromDeal()" class="py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-bold flex items-center justify-center gap-1.5 btn-interactive">
+                                <i class="fa-solid fa-ban"></i>
+                                <span>Pass / Walk Away</span>
+                            </button>
+                            <button id="btn-execute-deal" onclick="executeCurrentChatDeal()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-1.5 btn-interactive">
+                                <i class="fa-solid fa-file-signature"></i>
+                                <span>Sign & Execute Deal</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: MANAGING DIRECTOR'S GUIDE                                    -->
+    <!-- ===================================================================== -->
+    <div id="guide-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bank-card rounded-2xl max-w-xl w-full p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="font-bold text-lg text-white flex items-center gap-2">
+                    <i class="fa-solid fa-book-open text-blue-400"></i>
+                    <span>Managing Director's Playbook</span>
+                </h3>
+                <button onclick="toggleModal('guide-modal')" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-gray-300">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="space-y-3 text-xs text-gray-300 leading-relaxed">
+                <p><strong class="text-amber-400">1. Investment Banking:</strong> Win M&A, IPO, and Debt Restructuring deals for large immediate cash fees and Reputation boosts. Match your pitch tactic to the deal risk.</p>
+                <p><strong class="text-emerald-400">2. Corporate Banking:</strong> Lend bank cash to corporations for predictable quarterly interest income. Watch borrower ratings during Recessions to avoid defaults.</p>
+                <p><strong class="text-cyan-400">3. Portfolio Management:</strong> Invest idle bank cash into Equities, Bonds, Private Credit, and Gold. Adjust allocations when Fed rates shift.</p>
+                <p><strong class="text-purple-400">4. Asset Management:</strong> Grow institutional AUM via roadshows and strong fund performance to collect steady quarterly management fees.</p>
+                <p><strong class="text-indigo-400">5. Advance Quarter:</strong> Click <em>Advance Quarter</em> in the top bar to settle interest, fund yields, market returns, and macro cycles.</p>
+            </div>
+            <button onclick="toggleModal('guide-modal')" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs">
+                Back to Trading Floor
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TOAST NOTIFICATION BANNER (NO ALERT())                                -->
+    <!-- ===================================================================== -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <script>
+        // =====================================================================
+        // AUDIO ENGINE (TONE.JS SYNTHESIZER - ZERO EXTERNAL URLS)
+        // =====================================================================
+        let soundEnabled = true;
+        let synth = null;
+
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.01, decay: 0.12, sustain: 0.05, release: 0.2 }
+                }).toDestination();
+                synth.volume.value = -14;
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!synth) return;
+                if (Tone.context.state !== 'running') Tone.start();
+                if (type === 'click') synth.triggerAttackRelease('C5', '32n');
+                else if (type === 'cash') {
+                    synth.triggerAttackRelease('E5', '16n');
+                    setTimeout(() => synth.triggerAttackRelease('B5', '16n'), 70);
+                } else if (type === 'quarter') {
+                    synth.triggerAttackRelease(['C4', 'E4', 'G4', 'B4'], '8n');
+                } else if (type === 'error') {
+                    synth.triggerAttackRelease('G2', '16n');
+                }
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const iconDesktop = document.getElementById('sound-icon');
+            const iconMobile = document.getElementById('sound-icon-mobile');
+            const cls = soundEnabled ? 'fa-solid fa-volume-high text-sm' : 'fa-solid fa-volume-xmark text-sm text-rose-400';
+            if (iconDesktop) iconDesktop.className = cls;
+            if (iconMobile) iconMobile.className = cls;
+            showToast(soundEnabled ? 'Trading Floor Audio Enabled' : 'Audio Muted', 'info');
+        }
+
+        // =====================================================================
+        // CORE GAME STATE
+        // =====================================================================
+        const gameState = {
+            year: 1,
+            quarter: 1,
+            cash: 50.0, // in $ Millions
+            reputation: 35, // 0 - 100
+            quantLevel: 1,
+            macro: {
+                cycle: 'Bull Expansion',
+                rate: 4.25,
+                equityBias: 0.035,
+                defaultMult: 1.0
+            },
+            lastPnl: {
+                ib: 0,
+                corp: 0.32,
+                port: 0.10,
+                am: 0.50,
+                opex: 0.40,
+                net: 0.52
+            },
+            ibDeals: [],
+            loanRequests: [],
+            activeLoans: [
+                { id: 'L-101', borrower: 'Helios Grid Logistics', rating: 'A', principal: 15.0, rate: 8.5, quartersLeft: 6 }
+            ],
+            portfolio: [
+                { id: 'equities', name: 'Global Tech & Growth Equities', ticker: 'DMS-EQ', invested: 3.0, baseReturn: 0.038, volatility: 0.06, icon: 'fa-arrow-trend-up', color: 'cyan' },
+                { id: 'bonds', name: 'US Sovereign & IG Bonds', ticker: 'DMS-FI', invested: 2.0, baseReturn: 0.014, volatility: 0.012, icon: 'fa-shield-halved', color: 'blue' },
+                { id: 'credit', name: 'Distressed Private Credit', ticker: 'DMS-PC', invested: 0.0, baseReturn: 0.028, volatility: 0.03, icon: 'fa-file-invoice-dollar', color: 'emerald' },
+                { id: 'commodities', name: 'Gold & Strategic Commodities', ticker: 'DMS-CM', invested: 0.0, baseReturn: 0.018, volatility: 0.045, icon: 'fa-coins', color: 'amber' }
+            ],
+            funds: [
+                { id: 'f1', name: 'Dimondman Core Sovereign Income Fund', strategy: 'Fixed Income & Core', aum: 65.0, mgmtFee: 0.015, perfFee: 0.10, minRep: 0, unlocked: true, lastYield: 1.8 },
+                { id: 'f2', name: 'Dimondman Alpha Long/Short Equity', strategy: 'Global Growth & Tech', aum: 35.0, mgmtFee: 0.020, perfFee: 0.20, minRep: 30, unlocked: true, lastYield: 3.4 },
+                { id: 'f3', name: 'Dimondman Titans Buyout & Infra PE', strategy: 'Private Equity Control', aum: 0.0, mgmtFee: 0.025, perfFee: 0.20, minRep: 55, unlocked: false, lastYield: 4.5 }
+            ],
+            logs: [
+                { q: 'Y1 Q1', text: 'Dimondman Sachs trading floor initialized with $50.00M Tier-1 vault capital.', type: 'info' },
+                { q: 'Y1 Q1', text: 'Underwrote $15.00M Senior Term Loan for Helios Grid Logistics at 8.50% APR.', type: 'positive' }
+            ],
+            currentDealRoomScenario: null
+        };
+
+        // =====================================================================
+        // GENERATORS FOR IB MANDATES & CORPORATE LOANS
+        // =====================================================================
+        const IB_TEMPLATES = [
+            { client: 'Vanguard Robotics Corp', type: 'Cross-Border M&A', dealSize: 420, fee: 8.4, baseOdds: 58, repGain: 6, desc: 'Advise on $420M acquisition of a German industrial automation supplier.' },
+            { client: 'Stratos Cloud AI', type: 'NASDAQ IPO Underwriting', dealSize: 650, fee: 14.5, baseOdds: 46, repGain: 9, desc: 'Lead bookrunner for high-growth enterprise AI public listing.' },
+            { client: 'Meridian Energy Partners', type: 'Debt Restructuring', dealSize: 280, fee: 5.6, baseOdds: 68, repGain: 4, desc: 'Restructure $280M senior notes and optimize balance sheet liquidity.' },
+            { client: 'NovaBio Therapeutics', type: 'Strategic Buyout', dealSize: 510, fee: 11.2, baseOdds: 52, repGain: 7, desc: 'Sell-side advisory for Phase-3 oncology biotech acquisition.' },
+            { client: 'Aether Aerospace', type: 'Follow-On Equity Offering', dealSize: 340, fee: 6.8, baseOdds: 62, repGain: 5, desc: 'Institutional block placement to fund orbital satellite constellation.' },
+            { client: 'Kestrel FinTech Holdings', type: 'Series D & Pre-IPO', dealSize: 390, fee: 7.9, baseOdds: 55, repGain: 6, desc: 'Structure $390M late-stage institutional capital raise.' }
+        ];
+
+        const CORP_TEMPLATES = [
+            { borrower: 'Titan Semiconductor Fab', rating: 'AA', principal: 18.0, rate: 7.4, quarters: 6, purpose: 'Cleanroom wafer fabrication expansion' },
+            { borrower: 'Boreal Cold-Chain Freight', rating: 'BBB', principal: 12.0, rate: 9.8, quarters: 4, purpose: 'Automated EV fleet acquisition' },
+            { borrower: 'Solstice Renewables', rating: 'A', principal: 22.0, rate: 8.6, quarters: 8, purpose: 'Utility-scale solar & battery storage' },
+            { borrower: 'Velox Consumer Retail', rating: 'BB', principal: 10.0, rate: 12.2, quarters: 4, purpose: 'Working capital revolving facility' },
+            { borrower: 'Pacific Marine Terminals', rating: 'A', principal: 25.0, rate: 8.4, quarters: 8, purpose: 'Deep-water container port automation' }
+        ];
+
+        function generateIBDeals() {
+            const shuffled = [...IB_TEMPLATES].sort(() => 0.5 - Math.random());
+            gameState.ibDeals = shuffled.slice(0, 3).map((d, idx) => ({
+                ...d,
+                id: 'IB-' + Date.now() + '-' + idx,
+                odds: Math.min(92, Math.round(d.baseOdds + (gameState.reputation - 35) * 0.35 + (gameState.quantLevel - 1) * 4))
+            }));
+        }
+
+        function generateLoanRequests() {
+            const shuffled = [...CORP_TEMPLATES].sort(() => 0.5 - Math.random());
+            gameState.loanRequests = shuffled.slice(0, 3).map((l, idx) => ({
+                ...l,
+                id: 'REQ-' + Date.now() + '-' + idx,
+                rate: +(l.rate + (gameState.macro.rate - 4.25)).toFixed(2)
+            }));
+        }
+
+        // =====================================================================
+        // FORMATTING & NAVIGATION HELPERS
+        // =====================================================================
+        const TAB_LABELS = {
+            overview: 'Executive Suite',
+            ib: 'Investment Banking',
+            corporate: 'Corporate Banking',
+            portfolio: 'Portfolio Management',
+            asset: 'Asset Management',
+            books: 'Balance Sheet & Books'
+        };
+
+        window.navHistory = ['overview'];
+
+        window.formatMoney = function(amountInMillions) {
+            const sign = amountInMillions < 0 ? '-' : '';
+            const absVal = Math.abs(amountInMillions);
+            if (absVal >= 1000) return `${sign}$${(absVal / 1000).toFixed(2)}B`;
+            return `${sign}$${absVal.toFixed(2)}M`;
+        };
+
+        window.switchTab = function(tabId, skipHistory = false) {
+            if (!TAB_LABELS[tabId]) return;
+            if (!skipHistory) {
+                const current = window.navHistory[window.navHistory.length - 1];
+                if (current !== tabId) window.navHistory.push(tabId);
+            }
+
+            document.querySelectorAll('.tab-content').forEach(sec => sec.classList.add('hidden'));
+            const target = document.getElementById(`tab-${tabId}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('active', 'bg-blue-600/20', 'text-blue-300', 'border-blue-500/40', 'font-bold');
+                btn.classList.add('text-gray-400', 'border-transparent');
+            });
+
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-gray-400', 'border-transparent');
+                activeBtn.classList.add('active', 'bg-blue-600/20', 'text-blue-300', 'border-blue-500/40', 'font-bold');
+            }
+
+            const subpageBar = document.getElementById('subpage-nav-bar');
+            const breadcrumbCurrent = document.getElementById('breadcrumb-current');
+            if (subpageBar) {
+                if (tabId === 'overview') subpageBar.classList.add('hidden');
+                else {
+                    subpageBar.classList.remove('hidden');
+                    if (breadcrumbCurrent) breadcrumbCurrent.textContent = TAB_LABELS[tabId];
+                }
+            }
+
+            playSound('click');
+            updateUI();
+        };
+
+        window.goBack = function() {
+            if (window.navHistory.length > 1) {
+                window.navHistory.pop();
+                window.switchTab(window.navHistory[window.navHistory.length - 1], true);
+            } else {
+                window.switchTab('overview', true);
+            }
+        };
+
+        window.toggleModal = function(modalId) {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+            modal.classList.toggle('hidden');
+            playSound('click');
+        };
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const colors = {
+                success: 'border-emerald-500/50 bg-emerald-950/95 text-emerald-200',
+                error: 'border-rose-500/50 bg-rose-950/95 text-rose-200',
+                info: 'border-blue-500/50 bg-slate-900/95 text-blue-200'
+            };
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                error: 'fa-triangle-exclamation text-rose-400',
+                info: 'fa-circle-info text-blue-400'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto border rounded-xl px-4 py-3 shadow-2xl text-xs font-medium flex items-center gap-3 transition-all duration-300 ${colors[type] || colors.info}`;
+            el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm"></i><span>${message}</span>`;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 300);
+            }, 3400);
+        }
+
+        function addLog(text, type = 'info') {
+            gameState.logs.unshift({ q: `Y${gameState.year} Q${gameState.quarter}`, text, type });
+            if (gameState.logs.length > 25) gameState.logs.pop();
+        }
+
+        // =====================================================================
+        // DIVISION ACTIONS
+        // =====================================================================
+        function refreshIBPipeline() {
+            if (gameState.cash < 2.0) {
+                playSound('error');
+                showToast('Insufficient vault cash ($2.00M required) to source mandates.', 'error');
+                return;
+            }
+            gameState.cash -= 2.0;
+            generateIBDeals();
+            playSound('click');
+            addLog('Deployed $2.00M origination budget to source fresh M&A and IPO mandates.', 'info');
+            showToast('New Investment Banking mandates sourced!', 'info');
+            updateUI();
+        }
+
+        function syndicateLoan(loanId) {
+            const idx = gameState.activeLoans.findIndex(l => l.id === loanId);
+            if (idx === -1) return;
+            const loan = gameState.activeLoans[idx];
+            const saleProceeds = +(loan.principal * 0.98).toFixed(2);
+            gameState.cash += saleProceeds;
+            gameState.activeLoans.splice(idx, 1);
+            playSound('click');
+            addLog(`Syndicated ${loan.borrower} loan to institutional buyers for ${formatMoney(saleProceeds)}.`, 'info');
+            showToast(`Loan Sold: +${formatMoney(saleProceeds)} Liquidity Restored`, 'info');
+            updateUI();
+        }
+
+        function adjustPortfolio(assetId, delta) {
+            const asset = gameState.portfolio.find(a => a.id === assetId);
+            if (!asset) return;
+            if (delta > 0) {
+                const investAmt = Math.min(delta, gameState.cash);
+                if (investAmt <= 0.01) {
+                    playSound('error');
+                    showToast('No available cash to allocate.', 'error');
+                    return;
+                }
+                gameState.cash -= investAmt;
+                asset.invested = +(asset.invested + investAmt).toFixed(2);
+                playSound('click');
+                showToast(`Allocated +${formatMoney(investAmt)} to ${asset.ticker}`, 'info');
+            } else {
+                const withdrawAmt = Math.min(Math.abs(delta), asset.invested);
+                if (withdrawAmt <= 0.01) return;
+                asset.invested = +(asset.invested - withdrawAmt).toFixed(2);
+                gameState.cash += withdrawAmt;
+                playSound('cash');
+                showToast(`Liquidated ${formatMoney(withdrawAmt)} from ${asset.ticker}`, 'success');
+            }
+            updateUI();
+        }
+
+        function unlockFund(fundId) {
+            const fund = gameState.funds.find(f => f.id === fundId);
+            if (!fund || fund.unlocked) return;
+            if (gameState.reputation < fund.minRep) {
+                playSound('error');
+                showToast(`Requires ${fund.minRep} Reputation to launch this institutional fund.`, 'error');
+                return;
+            }
+            if (gameState.cash < 10.0) {
+                playSound('error');
+                showToast('Requires $10.00M GP seed commitment to launch fund.', 'error');
+                return;
+            }
+            gameState.cash -= 10.0;
+            fund.unlocked = true;
+            fund.aum = 50.0;
+            playSound('cash');
+            addLog(`Launched ${fund.name} with $50.00M initial institutional LP commitments!`, 'positive');
+            showToast(`${fund.name} Launched! (+$50M AUM)`, 'success');
+            updateUI();
+        }
+
+        function launchMarketingRoadshow() {
+            if (gameState.cash < 4.0) {
+                playSound('error');
+                showToast('Requires $4.00M for Global LP Capital Roadshow.', 'error');
+                return;
+            }
+            gameState.cash -= 4.0;
+            const newAum = +(18 + gameState.reputation * 0.45 + Math.random() * 12).toFixed(2);
+            const activeFunds = gameState.funds.filter(f => f.unlocked);
+            const split = newAum / activeFunds.length;
+            activeFunds.forEach(f => f.aum = +(f.aum + split).toFixed(2));
+            gameState.reputation = Math.min(100, gameState.reputation + 2);
+            playSound('cash');
+            addLog(`Global LP Roadshow raised ${formatMoney(newAum)} in fresh institutional AUM.`, 'positive');
+            showToast(`Roadshow Success: +${formatMoney(newAum)} Client AUM!`, 'success');
+            updateUI();
+        }
+
+        function upgradeBankInfrastructure() {
+            const cost = 15 * gameState.quantLevel;
+            if (gameState.cash < cost) {
+                playSound('error');
+                showToast(`Need ${formatMoney(cost)} to upgrade Dimondman Quant Desk.`, 'error');
+                return;
+            }
+            gameState.cash -= cost;
+            gameState.quantLevel += 1;
+            gameState.reputation = Math.min(100, gameState.reputation + 4);
+            playSound('cash');
+            addLog(`Upgraded Dimondman Quant Infrastructure to Level ${gameState.quantLevel}.`, 'positive');
+            showToast(`Quant Desk Upgraded to Level ${gameState.quantLevel}!`, 'success');
+            updateUI();
+        }
+
+        // =====================================================================
+        // QUARTER ADVANCEMENT ENGINE
+        // =====================================================================
+        function advanceQuarter() {
+            gameState.quarter += 1;
+            if (gameState.quarter > 4) {
+                gameState.quarter = 1;
+                gameState.year += 1;
+            }
+
+            // 1. Macro Cycle Drift
+            const cycles = [
+                { cycle: 'Bull Expansion', rate: 4.25, equityBias: 0.038, defaultMult: 0.8 },
+                { cycle: 'Rate Tightening', rate: 5.50, equityBias: 0.012, defaultMult: 1.4 },
+                { cycle: 'Goldilocks Rally', rate: 3.75, equityBias: 0.045, defaultMult: 0.7 },
+                { cycle: 'Mild Recession', rate: 2.50, equityBias: -0.025, defaultMult: 2.4 }
+            ];
+            if (Math.random() < 0.35) {
+                gameState.macro = cycles[Math.floor(Math.random() * cycles.length)];
+                addLog(`Macro Shift: Economy entered ${gameState.macro.cycle} (Fed Funds ${gameState.macro.rate.toFixed(2)}%).`, 'info');
+            }
+
+            // 2. Corporate Loan Interest & Maturities
+            let corpIncome = 0;
+            for (let i = gameState.activeLoans.length - 1; i >= 0; i--) {
+                const loan = gameState.activeLoans[i];
+                const defaultRisk = (loan.rating === 'BB' ? 0.04 : loan.rating === 'BBB' ? 0.02 : 0.005) * gameState.macro.defaultMult;
+                if (Math.random() < defaultRisk) {
+                    const recovery = +(loan.principal * 0.45).toFixed(2);
+                    gameState.cash += recovery;
+                    addLog(`CREDIT DEFAULT: ${loan.borrower} defaulted! Recovered ${formatMoney(recovery)} in restructuring.`, 'negative');
+                    gameState.activeLoans.splice(i, 1);
+                    continue;
+                }
+                const qtrInt = +(loan.principal * (loan.rate / 100) / 4).toFixed(2);
+                corpIncome += qtrInt;
+                loan.quartersLeft -= 1;
+                if (loan.quartersLeft <= 0) {
+                    gameState.cash += loan.principal;
+                    addLog(`Loan Matured: ${loan.borrower} repaid ${formatMoney(loan.principal)} principal in full.`, 'positive');
+                    gameState.activeLoans.splice(i, 1);
+                }
+            }
+
+            // 3. Proprietary Portfolio Returns
+            let portGain = 0;
+            const quantBonus = (gameState.quantLevel - 1) * 0.005;
+            gameState.portfolio.forEach(asset => {
+                if (asset.invested > 0) {
+                    const macroAdj = asset.id === 'equities' ? gameState.macro.equityBias : asset.baseReturn;
+                    const shock = (Math.random() - 0.45) * asset.volatility;
+                    const qtrPct = macroAdj + shock + quantBonus;
+                    const delta = +(asset.invested * qtrPct).toFixed(2);
+                    asset.invested = Math.max(0, +(asset.invested + delta).toFixed(2));
+                    portGain += delta;
+                }
+            });
+
+            // 4. Asset Management Fees & Organic Inflows
+            let amFees = 0;
+            gameState.funds.forEach(f => {
+                if (f.unlocked && f.aum > 0) {
+                    const perfPct = (gameState.macro.equityBias * 0.7) + (Math.random() * 0.025) + quantBonus;
+                    const fundProfit = f.aum * Math.max(0, perfPct);
+                    const mgmt = (f.aum * f.mgmtFee) / 4;
+                    const carry = fundProfit * f.perfFee;
+                    amFees += (mgmt + carry);
+                    f.lastYield = +(perfPct * 400).toFixed(1);
+                    f.aum = +(f.aum * (1 + perfPct * 0.6 + (gameState.reputation / 2500))).toFixed(2);
+                }
+            });
+            amFees = +amFees.toFixed(2);
+
+            // 5. Operating Expenses & Net Settlement
+            const opex = +(0.45 + gameState.quantLevel * 0.25).toFixed(2);
+            const netQuarter = +(corpIncome + amFees - opex).toFixed(2);
+            gameState.cash = +(gameState.cash + netQuarter).toFixed(2);
+
+            gameState.lastPnl = {
+                ib: 0,
+                corp: +corpIncome.toFixed(2),
+                port: +portGain.toFixed(2),
+                am: amFees,
+                opex: opex,
+                net: +(netQuarter + portGain).toFixed(2)
+            };
+
+            // Refresh Deal Pipelines
+            generateIBDeals();
+            generateLoanRequests();
+
+            playSound('quarter');
+            addLog(`Q${gameState.quarter} Y${gameState.year} Settled: Net Cash Flow ${formatMoney(netQuarter)} | Prop P&L ${formatMoney(portGain)}.`, netQuarter >= 0 ? 'positive' : 'negative');
+            showToast(`Advanced to Year ${gameState.year} Q${gameState.quarter} (${formatMoney(netQuarter)} Cash Net)`, 'success');
+            updateUI();
+        }
+
+        // =====================================================================
+        // FULL UI RENDERER
+        // =====================================================================
+        function updateUI() {
+            const totalLoans = gameState.activeLoans.reduce((sum, l) => sum + l.principal, 0);
+            const totalPortfolio = gameState.portfolio.reduce((sum, a) => sum + a.invested, 0);
+            const totalAUM = gameState.funds.reduce((sum, f) => sum + (f.unlocked ? f.aum : 0), 0);
+            const totalAssets = gameState.cash + totalLoans + totalPortfolio;
+
+            // Top KPIs
+            document.getElementById('kpi-cash').textContent = formatMoney(gameState.cash);
+            document.getElementById('kpi-total-assets').textContent = formatMoney(totalAssets);
+            document.getElementById('kpi-aum').textContent = formatMoney(totalAUM);
+            document.getElementById('kpi-rep').textContent = `${Math.round(gameState.reputation)} / 100`;
+            document.getElementById('rep-bar').style.width = `${Math.min(100, Math.max(0, gameState.reputation))}%`;
+
+            const estQtrCorp = gameState.activeLoans.reduce((s, l) => s + (l.principal * (l.rate / 100) / 4), 0);
+            const estQtrAm = gameState.funds.reduce((s, f) => s + (f.unlocked ? (f.aum * f.mgmtFee) / 4 : 0), 0);
+            const estOpex = 0.45 + gameState.quantLevel * 0.25;
+            const estNet = estQtrCorp + estQtrAm - estOpex;
+            document.getElementById('kpi-profit').textContent = `Est. Qtr Net: ${estNet >= 0 ? '+' : ''}${formatMoney(estNet)}`;
+
+            // Quarter & Macro
+            document.getElementById('quarter-display').textContent = `Year ${gameState.year} • Q${gameState.quarter} • ${gameState.macro.cycle}`;
+            document.getElementById('macro-rate').textContent = `${gameState.macro.rate.toFixed(2)}%`;
+            document.getElementById('macro-cycle').textContent = gameState.macro.cycle;
+            document.getElementById('macro-default').textContent = gameState.macro.defaultMult > 1.5 ? 'Elevated (4.4%)' : 'Low (1.8%)';
+            document.getElementById('kpi-car').textContent = `${Math.min(45, ((gameState.cash / Math.max(1, totalAssets)) * 32 + 8)).toFixed(1)}%`;
+
+            // Tier Progression
+            let tier = 'Boutique Firm';
+            let nextGoal = '$150M Cash';
+            if (gameState.cash >= 1000) { tier = 'Bulge Bracket Titan'; nextGoal = 'Max Rank!'; }
+            else if (gameState.cash >= 400) { tier = 'Global Investment Bank'; nextGoal = '$1.00B Cash'; }
+            else if (gameState.cash >= 150) { tier = 'Middle-Market Leader'; nextGoal = '$400M Cash'; }
+            document.getElementById('bank-tier-badge').textContent = tier;
+            document.getElementById('macro-goal').textContent = nextGoal;
+            document.getElementById('header-tier-goal').textContent = `Next Tier: ${nextGoal}`;
+
+            // Executive Overview Cards
+            document.getElementById('overview-inline-cash').textContent = formatMoney(gameState.cash);
+            document.getElementById('quant-level').textContent = gameState.quantLevel;
+            document.getElementById('upgrade-cost-label').textContent = `Cost: ${formatMoney(15 * gameState.quantLevel)}`;
+            document.getElementById('ov-ib-count').textContent = `${gameState.ibDeals.length} Mandates`;
+            document.getElementById('ov-loan-book').textContent = formatMoney(totalLoans);
+            document.getElementById('ov-port-val').textContent = formatMoney(totalPortfolio);
+            document.getElementById('ov-aum-val').textContent = formatMoney(totalAUM);
+            document.getElementById('badge-ib-deals').textContent = gameState.ibDeals.length;
+            document.getElementById('badge-corp-loans').textContent = gameState.loanRequests.length;
+
+            // Activity Feed
+            document.getElementById('activity-feed').innerHTML = gameState.logs.map(log => {
+                const badgeColor = log.type === 'positive' ? 'text-emerald-400 bg-emerald-500/10' : log.type === 'negative' ? 'text-rose-400 bg-rose-500/10' : 'text-blue-400 bg-blue-500/10';
+                return `
+                    <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/70">
+                        <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded ${badgeColor} shrink-0">${log.q}</span>
+                        <span class="text-gray-300 leading-snug">${log.text}</span>
+                    </div>
+                `;
+            }).join('');
+
+            // Investment Banking Grid
+            document.getElementById('ib-deals-grid').innerHTML = gameState.ibDeals.length ? gameState.ibDeals.map(deal => `
+                <div class="bank-card rounded-2xl p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20">${deal.type}</span>
+                            <span class="font-mono text-xs text-gray-400">Size: ${formatMoney(deal.dealSize)}</span>
+                        </div>
+                        <h3 class="font-bold text-base text-white mt-2">${deal.client}</h3>
+                        <p class="text-xs text-gray-400 mt-1.5 leading-relaxed">${deal.desc}</p>
+                        <div class="mt-4 p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex justify-between items-center text-xs">
+                            <div>
+                                <div class="text-gray-400 text-[10px]">Advisory Fee</div>
+                                <div class="font-mono font-bold text-emerald-400 text-sm">${formatMoney(deal.fee)}</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-gray-400 text-[10px]">Base Win Odds</div>
+                                <div class="font-mono font-bold text-amber-300 text-sm">${deal.odds}%</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-800 grid grid-cols-2 gap-2">
+                        <button onclick="openIBDealChat('${deal.id}', 1.0, 0, 'Standard Pitch')" class="py-2 px-3 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-bold btn-interactive flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-comments-dollar"></i>
+                            <span>Pitch & Discuss</span>
+                        </button>
+                        <button onclick="openIBDealChat('${deal.id}', 0.78, 15, 'Fee-Cut Retainer')" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-gray-200 text-xs font-bold btn-interactive flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-handshake"></i>
+                            <span>Discount Pitch</span>
+                        </button>
+                    </div>
+                </div>
+            `).join('') : `<div class="col-span-full bank-card rounded-2xl p-8 text-center text-xs text-gray-400">All current mandates pitched! Advance Quarter or Source New Mandates.</div>`;
+
+            // Corporate Banking Queue & Active Loans
+            document.getElementById('corp-total-loaned').textContent = formatMoney(totalLoans);
+            document.getElementById('corp-qtr-interest').textContent = `+${formatMoney(estQtrCorp)}`;
+
+            document.getElementById('corp-requests-grid').innerHTML = gameState.loanRequests.map(req => `
+                <div class="bank-card rounded-2xl p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-white">${req.borrower}</span>
+                            <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Rating: ${req.rating}</span>
+                        </div>
+                        <p class="text-xs text-gray-400 mt-1.5">${req.purpose}</p>
+                        <div class="grid grid-cols-3 gap-2 mt-4 p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-center text-xs">
+                            <div>
+                                <div class="text-[10px] text-gray-400">Facility</div>
+                                <div class="font-mono font-bold text-white">${formatMoney(req.principal)}</div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] text-gray-400">APR Yield</div>
+                                <div class="font-mono font-bold text-emerald-400">${req.rate}%</div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] text-gray-400">Term</div>
+                                <div class="font-mono font-bold text-blue-300">${req.quarters} Qtrs</div>
+                            </div>
+                        </div>
+                    <button onclick="openCorpUnderwriteChat('${req.id}')" class="mt-4 w-full py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold btn-interactive flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-comments-dollar"></i>
+                        <span>Underwrite & Negotiate Terms</span>
+                    </button>
+                </div>
+            `).join('');
+
+            // Active Corporate Loans Table
+            document.getElementById('active-loans-tbody').innerHTML = gameState.activeLoans.length ? gameState.activeLoans.map(loan => `
+                <tr class="hover:bg-slate-900/50 transition">
+                    <td class="py-3 font-semibold text-white">${loan.borrower}</td>
+                    <td class="py-3"><span class="font-mono text-[11px] px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">${loan.rating}</span></td>
+                    <td class="py-3 font-mono font-bold text-white">${formatMoney(loan.principal)}</td>
+                    <td class="py-3 font-mono text-emerald-400">${loan.rate.toFixed(2)}%</td>
+                    <td class="py-3 font-mono text-gray-300">${loan.quartersLeft} Qtrs</td>
+                    <td class="py-3 text-right">
+                        <button onclick="syndicateLoan('${loan.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-gray-200 border border-slate-700 text-[11px] font-semibold btn-interactive">
+                            Syndicate (-2%)
+                        </button>
+                    </td>
+                </tr>
+            `).join('') : `<tr><td colspan="6" class="py-4 text-center text-gray-500">No active corporate loans on balance sheet.</td></tr>`;
+
+            // Proprietary Portfolio Grid
+            const totalPortPnL = totalPortfolio - 5.0;
+            document.getElementById('port-total-value').textContent = formatMoney(totalPortfolio);
+            document.getElementById('port-total-pnl').textContent = `${totalPortPnL >= 0 ? '+' : ''}${formatMoney(totalPortPnL)}`;
+            document.getElementById('port-total-pnl').className = `font-mono font-bold text-sm ${totalPortPnL >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+            document.getElementById('portfolio-assets-grid').innerHTML = gameState.portfolio.map(asset => `
+                <div class="bank-card rounded-2xl p-5 flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-${asset.color}-500/15 text-${asset.color}-400 border border-${asset.color}-500/30 flex items-center justify-center">
+                                <i class="fa-solid ${asset.icon}"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-sm text-white">${asset.name}</h3>
+                                <span class="font-mono text-[11px] text-gray-400">${asset.ticker} • Exp. Qtr Yield: ${(asset.baseReturn * 100).toFixed(1)}%</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[10px] text-gray-400 uppercase">Position</div>
+                            <div class="font-mono font-extrabold text-base text-white">${formatMoney(asset.invested)}</div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-4 gap-2 mt-4 pt-3 border-t border-slate-800">
+                        <button onclick="adjustPortfolio('${asset.id}', -10)" class="py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-mono text-xs font-bold btn-interactive">-$10M</button>
+                        <button onclick="adjustPortfolio('${asset.id}', -2)" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-gray-300 border border-slate-700 font-mono text-xs font-bold btn-interactive">-$2M</button>
+                        <button onclick="adjustPortfolio('${asset.id}', 2)" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-mono text-xs font-bold btn-interactive">+$2M</button>
+                        <button onclick="adjustPortfolio('${asset.id}', 10)" class="py-2 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 font-mono text-xs font-bold btn-interactive">+$10M</button>
+                    </div>
+                </div>
+            `).join('');
+
+            // Asset Management Funds Grid
+            document.getElementById('asset-funds-grid').innerHTML = gameState.funds.map(f => `
+                <div class="bank-card rounded-2xl p-5 flex flex-col justify-between ${!f.unlocked ? 'opacity-80 border-dashed' : ''}">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-bold text-purple-400 bg-purple-500/10 px-2.5 py-0.5 rounded-full">${f.strategy}</span>
+                            <span class="font-mono text-xs text-gray-400">${(f.mgmtFee * 100).toFixed(1)}% / ${(f.perfFee * 100).toFixed(0)}%</span>
+                        </div>
+                        <h3 class="font-bold text-base text-white mt-2">${f.name}</h3>
+                        ${f.unlocked ? `
+                            <div class="mt-4 p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex justify-between items-center text-xs">
+                                <div>
+                                    <div class="text-[10px] text-gray-400">Client AUM</div>
+                                    <div class="font-mono font-bold text-purple-300 text-base">${formatMoney(f.aum)}</div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-[10px] text-gray-400">Annualized Yield</div>
+                                    <div class="font-mono font-bold text-emerald-400 text-sm">+${f.lastYield}%</div>
+                                </div>
+                            </div>
+                        ` : `
+                            <p class="text-xs text-gray-400 mt-2">Requires Reputation ${f.minRep}+ and $10.00M GP seed commitment to open institutional LP subscriptions.</p>
+                        `}
+                    </div>
+                    ${f.unlocked ? `
+                        <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center text-xs">
+                            <span class="text-gray-400">Est. Qtr Mgmt Fee:</span>
+                            <span class="font-mono font-bold text-emerald-400">+${formatMoney((f.aum * f.mgmtFee) / 4)}</span>
+                        </div>
+                    ` : `
+                        <button onclick="unlockFund('${f.id}')" class="mt-4 w-full py-2.5 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/40 text-purple-200 text-xs font-bold btn-interactive">
+                            Launch Fund ($10M Seed • Rep ${f.minRep})
+                        </button>
+                    `}
+                </div>
+            `).join('');
+
+            // Balance Sheet & Books
+            document.getElementById('bs-cash').textContent = formatMoney(gameState.cash);
+            document.getElementById('bs-loans').textContent = formatMoney(totalLoans);
+            document.getElementById('bs-securities').textContent = formatMoney(totalPortfolio);
+            document.getElementById('bs-total').textContent = formatMoney(totalAssets);
+            document.getElementById('bs-aum').textContent = formatMoney(totalAUM);
+
+            document.getElementById('pnl-ib').textContent = formatMoney(gameState.lastPnl.ib);
+            document.getElementById('pnl-corp').textContent = formatMoney(gameState.lastPnl.corp);
+            document.getElementById('pnl-port').textContent = `${gameState.lastPnl.port >= 0 ? '+' : ''}${formatMoney(gameState.lastPnl.port)}`;
+            document.getElementById('pnl-am').textContent = formatMoney(gameState.lastPnl.am);
+            document.getElementById('pnl-opex').textContent = `-${formatMoney(gameState.lastPnl.opex)}`;
+            document.getElementById('pnl-net').textContent = `${gameState.lastPnl.net >= 0 ? '+' : ''}${formatMoney(gameState.lastPnl.net)}`;
+        }
+
+        // =====================================================================
+        // INSTITUTIONAL DEAL CHATBOT & FINANCIAL DUE DILIGENCE ENGINE
+        // =====================================================================
+        let activeChatSession = null;
+
+        function buildIBMetrics(deal) {
+            const ebitda = +(deal.dealSize / (8.5 + Math.random() * 4.5)).toFixed(1);
+            const evEbitda = +(deal.dealSize / ebitda).toFixed(1);
+            const revGrowth = +(11 + Math.random() * 19).toFixed(1);
+            const wacc = +(8.2 + (gameState.macro.rate - 4.25) * 0.6 + Math.random() * 1.4).toFixed(2);
+            const irr = +(16.5 + Math.random() * 8.5).toFixed(1);
+            const netDebtEbitda = +(1.6 + Math.random() * 2.1).toFixed(1);
+            return {
+                ebitda,
+                evEbitda,
+                revGrowth,
+                wacc,
+                irr,
+                netDebtEbitda,
+                cfoName: ['Marcus Vance, CFO', 'Elena Rostova, VP Corp Dev', 'David Chen, Chief Strategy Officer', 'Sarah Jenkins, CFO'][Math.floor(Math.random() * 4)]
+            };
+        }
+
+        function buildCorpMetrics(req) {
+            const ratingBase = { AA: 1.4, A: 2.1, BBB: 3.1, BB: 4.3 }[req.rating] || 2.8;
+            const debtEbitda = +(ratingBase + (Math.random() * 0.5 - 0.2)).toFixed(2);
+            const dscr = +(ratingBase <= 2.2 ? 2.35 + Math.random() * 0.6 : 1.35 + Math.random() * 0.45).toFixed(2);
+            const interestCov = +(dscr * 2.4).toFixed(1);
+            const ebitdaMargin = +(16 + Math.random() * 14).toFixed(1);
+            const cashOnHand = +(req.principal * (0.45 + Math.random() * 0.6)).toFixed(1);
+            const defaultProb = +(debtEbitda * 0.65 * gameState.macro.defaultMult).toFixed(2);
+            return {
+                debtEbitda,
+                dscr,
+                interestCov,
+                ebitdaMargin,
+                cashOnHand,
+                defaultProb,
+                cfoName: ['Richard Sterling, Group Treasurer', 'Priya Nair, CFO', 'Jonathan Brooks, VP Finance', 'Claire Moreau, Chief Credit Officer'][Math.floor(Math.random() * 4)]
+            };
+        }
+
+        function appendChatMessage(sender, role, text, metricTag = null) {
+            const stream = document.getElementById('dealroom-chat-stream');
+            if (!stream) return;
+            const isBank = sender === 'bank';
+            const wrapper = document.createElement('div');
+            wrapper.className = `flex flex-col ${isBank ? 'items-end' : 'items-start'}`;
+
+            const bubbleClass = isBank
+                ? 'bg-indigo-600/25 border border-indigo-500/40 text-indigo-100 rounded-2xl rounded-tr-sm'
+                : 'bg-slate-900/95 border border-slate-800 text-gray-200 rounded-2xl rounded-tl-sm';
+
+            wrapper.innerHTML = `
+                <div class="text-[10px] font-mono text-gray-400 mb-1 px-1 flex items-center gap-1.5">
+                    <span>${role}</span>
+                    ${metricTag ? `<span class="px-1.5 py-0.2 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">${metricTag}</span>` : ''}
+                </div>
+                <div class="${bubbleClass} px-3.5 py-2.5 max-w-[88%] leading-relaxed shadow-md">
+                    ${text}
+                </div>
+            `;
+            stream.appendChild(wrapper);
+            stream.scrollTop = stream.scrollHeight;
+        }
+
+        function refreshChatMetricsPanel() {
+            if (!activeChatSession) return;
+            const s = activeChatSession;
+            document.getElementById('chat-confidence-badge').textContent = `Close Odds: ${Math.round(s.odds)}%`;
+
+            if (s.mode === 'ib') {
+                const m = s.metrics;
+                document.getElementById('chat-metrics-grid').innerHTML = `
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                        <div class="text-[10px] text-gray-400">LTM EBITDA</div>
+                        <div class="font-mono font-bold text-white">$${m.ebitda}M</div>
+                    </div>
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                        <div class="text-[10px] text-gray-400">EV / EBITDA</div>
+                        <div class="font-mono font-bold text-amber-300">${m.evEbitda}x</div>
+                    </div>
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                        <div class="text-[10px] text-gray-400">YoY Rev Growth</div>
+                        <div class="font-mono font-bold text-emerald-400">+${m.revGrowth}%</div>
+                    </div>
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                        <div class="text-[10px] text-gray-400">DCF WACC / IRR</div>
+                        <div class="font-mono font-bold text-cyan-300">${m.wacc}% / ${m.irr}%</div>
+                    </div>
+                `;
+                document.getElementById('chat-economics-box').innerHTML = `
+                    <div class="flex justify-between"><span class="text-gray-400">Transaction EV:</span><span class="font-mono font-bold text-white">${formatMoney(s.deal.dealSize)}</span></div>
+                    <div class="flex justify-between"><span class="text-gray-400">Pitch Structure:</span><span class="font-mono text-amber-300">${s.pitchLabel}</span></div>
+                    <div class="flex justify-between"><span class="text-gray-400">Advisory Fee:</span><span class="font-mono font-bold text-emerald-400">+${formatMoney(s.agreedFee)}</span></div>
+                `;
+            } else {
+                const m = s.metrics;
+                document.getElementById('chat-metrics-grid').innerHTML = `
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                        <div class="text-[10px] text-gray-400">Debt / EBITDA</div>
+                        <div class="font-mono font-bold ${m.debtEbitda > 3.5 ? 'text-rose-400' : 'text-emerald-400'}">${m.debtEbitda}x</div>
+                    </div>
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                        <div class="text-[10px] text-gray-400">DSCR Coverage</div>
+                        <div class="font-mono font-bold ${m.dscr < 1.5 ? 'text-amber-300' : 'text-emerald-400'}">${m.dscr}x</div>
+                    </div>
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                        <div class="text-[10px] text-gray-400">EBITDA Margin</div>
+                        <div class="font-mono font-bold text-white">${m.ebitdaMargin}%</div>
+                    </div>
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                        <div class="text-[10px] text-gray-400">Est. Default Risk</div>
+                        <div class="font-mono font-bold ${m.defaultProb > 2.5 ? 'text-rose-400' : 'text-cyan-300'}">${m.defaultProb}% / Qtr</div>
+                    </div>
+                `;
+                document.getElementById('chat-economics-box').innerHTML = `
+                    <div class="flex justify-between"><span class="text-gray-400">Principal Facility:</span><span class="font-mono font-bold text-white">${formatMoney(s.req.principal)}</span></div>
+                    <div class="flex justify-between"><span class="text-gray-400">Negotiated Coupon:</span><span class="font-mono font-bold text-emerald-400">${s.agreedRate.toFixed(2)}% APR</span></div>
+                    <div class="flex justify-between"><span class="text-gray-400">Covenant Package:</span><span class="font-mono text-blue-300">${s.covenantTier}</span></div>
+                `;
+            }
+        }
+
+        function openIBDealChat(dealId, strategyMult, oddsMod, pitchLabel) {
+            const deal = gameState.ibDeals.find(d => d.id === dealId);
+            if (!deal) return;
+
+            const metrics = buildIBMetrics(deal);
+            activeChatSession = {
+                mode: 'ib',
+                deal,
+                metrics,
+                pitchLabel,
+                agreedFee: +(deal.fee * strategyMult).toFixed(2),
+                odds: Math.min(95, Math.max(25, deal.odds + oddsMod)),
+                discussedTopics: new Set()
+            };
+
+            document.getElementById('chat-deal-title').textContent = `${deal.client} — ${deal.type}`;
+            document.getElementById('chat-division-badge').textContent = 'Investment Banking';
+            document.getElementById('chat-division-badge').className = 'text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30';
+            document.getElementById('dealroom-subtitle').textContent = `Counterparty: ${metrics.cfoName}`;
+
+            document.getElementById('dealroom-client-card').innerHTML = `
+                <div class="font-bold text-white text-xs">${metrics.cfoName}</div>
+                <div class="text-[11px] text-amber-400 mt-0.5">${deal.type} • Target EV ${formatMoney(deal.dealSize)}</div>
+                <p class="text-[11px] text-gray-400 mt-1.5 leading-relaxed">${deal.desc}</p>
+            `;
+
+            const stream = document.getElementById('dealroom-chat-stream');
+            stream.innerHTML = '';
+            appendChatMessage('client', metrics.cfoName, `Welcome, Dimondman Sachs MD. Before our board signs your ${pitchLabel} engagement letter for ${formatMoney(activeChatSession.agreedFee)}, let's review our valuation multiples, WACC, and syndicate execution certainty.`);
+
+            const topics = [
+                { key: 'valuation', label: 'EV/EBITDA & DCF Valuation' },
+                { key: 'synergies', label: 'Synergies & IRR Accretion' },
+                { key: 'wacc', label: 'WACC & Capital Structure' },
+                { key: 'fee', label: 'Negotiate +15% Success Fee' }
+            ];
+            document.getElementById('dealroom-metric-pills').innerHTML = topics.map(t => `
+                <button type="button" onclick="discussTopic('${t.key}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-indigo-600/30 text-gray-200 hover:text-white border border-slate-700 text-[11px] font-medium transition btn-interactive">
+                    ${t.label}
+                </button>
+            `).join('');
+
+            document.getElementById('btn-execute-deal').innerHTML = `<i class="fa-solid fa-file-signature"></i><span>Execute Mandate (+${formatMoney(activeChatSession.agreedFee)})</span>`;
+            refreshChatMetricsPanel();
+            document.getElementById('dealroom-modal').classList.remove('hidden');
+            playSound('click');
+        }
+
+        function openCorpUnderwriteChat(reqId) {
+            const req = gameState.loanRequests.find(r => r.id === reqId);
+            if (!req) return;
+
+            const metrics = buildCorpMetrics(req);
+            activeChatSession = {
+                mode: 'corp',
+                req,
+                metrics,
+                agreedRate: req.rate,
+                covenantTier: 'Standard Maintenance',
+                odds: 88,
+                discussedTopics: new Set()
+            };
+
+            document.getElementById('chat-deal-title').textContent = `${req.borrower} — Senior Credit`;
+            document.getElementById('chat-division-badge').textContent = 'Corporate Banking';
+            document.getElementById('chat-division-badge').className = 'text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            document.getElementById('dealroom-subtitle').textContent = `Counterparty: ${metrics.cfoName} • Rating ${req.rating}`;
+
+            document.getElementById('dealroom-client-card').innerHTML = `
+                <div class="font-bold text-white text-xs">${metrics.cfoName}</div>
+                <div class="text-[11px] text-emerald-400 mt-0.5">${formatMoney(req.principal)} Term Facility • ${req.quarters} Quarters</div>
+                <p class="text-[11px] text-gray-400 mt-1.5 leading-relaxed">Use of Proceeds: ${req.purpose}.</p>
+            `;
+
+            const stream = document.getElementById('dealroom-chat-stream');
+            stream.innerHTML = '';
+            appendChatMessage('client', metrics.cfoName, `Thank you for reviewing our ${formatMoney(req.principal)} credit request. Our LTM Debt/EBITDA stands at ${metrics.debtEbitda}x with ${metrics.dscr}x DSCR. What covenants or pricing terms does Dimondman Credit Committee require?`);
+
+            const topics = [
+                { key: 'dscr', label: 'Stress-Test DSCR & Cash Flow' },
+                { key: 'leverage', label: 'Audit Debt/EBITDA Leverage' },
+                { key: 'covenants', label: 'Tighten Covenants (-Risk)' },
+                { key: 'spread', label: 'Demand +0.75% APR Spread' }
+            ];
+            document.getElementById('dealroom-metric-pills').innerHTML = topics.map(t => `
+                <button type="button" onclick="discussTopic('${t.key}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-emerald-600/30 text-gray-200 hover:text-white border border-slate-700 text-[11px] font-medium transition btn-interactive">
+                    ${t.label}
+                </button>
+            `).join('');
+
+            document.getElementById('btn-execute-deal').innerHTML = `<i class="fa-solid fa-file-signature"></i><span>Approve & Fund (${formatMoney(req.principal)})</span>`;
+            refreshChatMetricsPanel();
+            document.getElementById('dealroom-modal').classList.remove('hidden');
+            playSound('click');
+        }
+
+        function discussTopic(topicKey) {
+            if (!activeChatSession) return;
+            const s = activeChatSession;
+            const m = s.metrics;
+
+            if (s.mode === 'ib') {
+                if (topicKey === 'valuation') {
+                    appendChatMessage('bank', 'Dimondman Sachs MD', `Based on your $${m.ebitda}M LTM EBITDA and +${m.revGrowth}% YoY growth, we benchmarked comparable transactions at ${m.evEbitda}x EV/EBITDA to defend a ${formatMoney(s.deal.dealSize)} valuation.`, 'EV/EBITDA');
+                    if (!s.discussedTopics.has(topicKey)) {
+                        s.odds = Math.min(96, s.odds + 8);
+                        s.discussedTopics.add(topicKey);
+                    }
+                    appendChatMessage('client', m.cfoName, `That ${m.evEbitda}x EV/EBITDA comp set directly answers our board's valuation concerns. Our confidence in Dimondman Sachs just went up (+8% Close Odds).`);
+                } else if (topicKey === 'synergies') {
+                    appendChatMessage('bank', 'Dimondman Sachs MD', `Our merger model projects ${m.irr}% pro-forma IRR with Day-1 EBITDA margin expansion and cross-sell revenue synergies.`, 'IRR Model');
+                    if (!s.discussedTopics.has(topicKey)) {
+                        s.odds = Math.min(96, s.odds + 7);
+                        s.discussedTopics.add(topicKey);
+                    }
+                    appendChatMessage('client', m.cfoName, `A ${m.irr}% IRR accretion profile gives our institutional shareholders clear upside. Strong modeling.`);
+                } else if (topicKey === 'wacc') {
+                    appendChatMessage('bank', 'Dimondman Sachs MD', `At the current ${gameState.macro.rate.toFixed(2)}% Fed Funds rate, we optimized your WACC at ${m.wacc}% while keeping Net Debt/EBITDA conservative at ${m.netDebtEbitda}x.`, 'WACC & Debt');
+                    if (!s.discussedTopics.has(topicKey)) {
+                        s.odds = Math.min(96, s.odds + 6);
+                        s.discussedTopics.add(topicKey);
+                    }
+                    appendChatMessage('client', m.cfoName, `Keeping Net Debt/EBITDA at ${m.netDebtEbitda}x preserves our investment-grade flexibility. Well structured.`);
+                } else if (topicKey === 'fee') {
+                    if (s.discussedTopics.has('fee')) {
+                        appendChatMessage('client', m.cfoName, `We have already finalized the ${formatMoney(s.agreedFee)} advisory fee schedule.`);
+                    } else {
+                        s.discussedTopics.add('fee');
+                        s.agreedFee = +(s.agreedFee * 1.15).toFixed(2);
+                        s.odds = Math.max(20, s.odds - 9);
+                        appendChatMessage('bank', 'Dimondman Sachs MD', `Given our senior sector coverage and accelerated closing timeline, we propose a +15% success fee adjustment to ${formatMoney(s.agreedFee)}.`, 'Fee Structuring');
+                        appendChatMessage('client', m.cfoName, `Our board will accept ${formatMoney(s.agreedFee)} if you deliver on closing, though competing banks are undercutting your price (-9% Close Odds).`);
+                    }
+                }
+            } else {
+                // Corporate Banking Chat
+                if (topicKey === 'dscr') {
+                    appendChatMessage('bank', 'Dimondman Credit Committee', `We ran a 200bps rate shock on your ${m.dscr}x DSCR and ${m.interestCov}x interest coverage. Your $${m.cashOnHand}M cash buffer covers 4 quarters of debt service.`, 'DSCR Stress Test');
+                    if (!s.discussedTopics.has(topicKey)) {
+                        s.odds = Math.min(98, s.odds + 5);
+                        s.discussedTopics.add(topicKey);
+                    }
+                    appendChatMessage('client', m.cfoName, `Confirmed—our recurring contracts keep DSCR above 1.35x even under a Fed tightening scenario.`);
+                } else if (topicKey === 'leverage') {
+                    appendChatMessage('bank', 'Dimondman Credit Committee', `At ${m.debtEbitda}x Debt/EBITDA and ${m.ebitdaMargin}% EBITDA margins, we require quarterly compliance certificates before any additional pari-passu debt.`, 'Leverage Cap');
+                    if (!s.discussedTopics.has(topicKey)) {
+                        s.discussedTopics.add(topicKey);
+                    }
+                    appendChatMessage('client', m.cfoName, `Acceptable. We have no plans to issue incremental senior debt during this ${s.req.quarters}-quarter facility.`);
+                } else if (topicKey === 'covenants') {
+                    if (s.discussedTopics.has('covenants')) {
+                        appendChatMessage('client', m.cfoName, `Senior First-Lien & Strict Maintenance covenants are already locked in.`);
+                    } else {
+                        s.discussedTopics.add('covenants');
+                        s.covenantTier = 'First-Lien + Strict Cap';
+                        m.defaultProb = +(m.defaultProb * 0.65).toFixed(2);
+                        s.odds = Math.max(40, s.odds - 6);
+                        appendChatMessage('bank', 'Dimondman Credit Committee', `To approve ${formatMoney(s.req.principal)}, Dimondman Sachs requires First-Lien collateral and a hard Debt/EBITDA maintenance covenant.`, 'First-Lien Covenant');
+                        appendChatMessage('client', m.cfoName, `Strict covenants slow down our treasury operations, so we'll agree only if you fund promptly (-6% Borrower Acceptance, Lower Default Risk).`);
+                    }
+                } else if (topicKey === 'spread') {
+                    if (s.discussedTopics.has('spread')) {
+                        appendChatMessage('client', m.cfoName, `We already agreed to the ${s.agreedRate.toFixed(2)}% APR coupon.`);
+                    } else {
+                        s.discussedTopics.add('spread');
+                        s.agreedRate = +(s.agreedRate + 0.75).toFixed(2);
+                        s.odds = Math.max(35, s.odds - 10);
+                        appendChatMessage('bank', 'Dimondman Credit Committee', `Based on current credit spreads, we need +75 bps pricing at ${s.agreedRate.toFixed(2)}% APR to clear our return-on-equity hurdle.`, '+75 bps Spread');
+                        appendChatMessage('client', m.cfoName, `That pushes our cost of capital to ${s.agreedRate.toFixed(2)}%, which is steep, though we value Dimondman Sachs' speed of execution (-10% Acceptance).`);
+                    }
+                }
+            }
+
+            playSound('click');
+            refreshChatMetricsPanel();
+        }
+
+        function handleChatSubmit(event) {
+            event.preventDefault();
+            const input = document.getElementById('dealroom-chat-input');
+            if (!input || !activeChatSession) return;
+            const rawText = input.value.trim();
+            if (!rawText) return;
+            input.value = '';
+
+            const lower = rawText.toLowerCase();
+            if (activeChatSession.mode === 'ib') {
+                if (lower.includes('ebitda') || lower.includes('val') || lower.includes('dcf') || lower.includes('multiple')) {
+                    discussTopic('valuation');
+                } else if (lower.includes('irr') || lower.includes('synerg') || lower.includes('growth')) {
+                    discussTopic('synergies');
+                } else if (lower.includes('wacc') || lower.includes('debt') || lower.includes('rate')) {
+                    discussTopic('wacc');
+                } else if (lower.includes('fee') || lower.includes('price') || lower.includes('retainer')) {
+                    discussTopic('fee');
+                } else {
+                    appendChatMessage('bank', 'Dimondman Sachs MD', rawText, 'Custom Inquiry');
+                    const m = activeChatSession.metrics;
+                    appendChatMessage('client', m.cfoName, `Good point. From our side, the key drivers remain our $${m.ebitda}M EBITDA run-rate, ${m.evEbitda}x valuation multiple, and certainty of close.`);
+                    playSound('click');
+                }
+            } else {
+                if (lower.includes('dscr') || lower.includes('cash') || lower.includes('flow') || lower.includes('cover')) {
+                    discussTopic('dscr');
+                } else if (lower.includes('debt') || lower.includes('ebitda') || lower.includes('leverage')) {
+                    discussTopic('leverage');
+                } else if (lower.includes('covenant') || lower.includes('collateral') || lower.includes('lien') || lower.includes('risk')) {
+                    discussTopic('covenants');
+                } else if (lower.includes('rate') || lower.includes('apr') || lower.includes('spread') || lower.includes('interest')) {
+                    discussTopic('spread');
+                } else {
+                    appendChatMessage('bank', 'Dimondman Credit Committee', rawText, 'Credit Inquiry');
+                    const m = activeChatSession.metrics;
+                    appendChatMessage('client', m.cfoName, `Our treasury team has full audited financials ready—Debt/EBITDA is ${m.debtEbitda}x and DSCR is ${m.dscr}x. Ready to finalize whenever your committee is.`);
+                    playSound('click');
+                }
+            }
+        }
+
+        function executeCurrentChatDeal() {
+            if (!activeChatSession) return;
+            const s = activeChatSession;
+
+            if (s.mode === 'ib') {
+                const idx = gameState.ibDeals.findIndex(d => d.id === s.deal.id);
+                if (idx !== -1) gameState.ibDeals.splice(idx, 1);
+
+                const won = (Math.random() * 100) <= s.odds;
+                if (won) {
+                    gameState.cash = +(gameState.cash + s.agreedFee).toFixed(2);
+                    gameState.reputation = Math.min(100, gameState.reputation + s.deal.repGain);
+                    gameState.lastPnl.ib = +(gameState.lastPnl.ib + s.agreedFee).toFixed(2);
+                    playSound('cash');
+                    addLog(`Closed ${s.deal.type} mandate for ${s.deal.client} after due diligence. Wired ${formatMoney(s.agreedFee)} fee!`, 'positive');
+                    showToast(`Deal Signed! +${formatMoney(s.agreedFee)} Fee & +${s.deal.repGain} Rep`, 'success');
+                } else {
+                    gameState.reputation = Math.max(5, gameState.reputation - 1);
+                    playSound('error');
+                    addLog(`${s.deal.client} board awarded mandate to a rival bank after final pitch.`, 'negative');
+                    showToast(`Mandate Lost: Board went with a rival bank.`, 'error');
+                }
+            } else {
+                const idx = gameState.loanRequests.findIndex(r => r.id === s.req.id);
+                if (gameState.cash < s.req.principal) {
+                    playSound('error');
+                    showToast(`Insufficient cash to fund ${formatMoney(s.req.principal)} loan.`, 'error');
+                    return;
+                }
+                if (idx !== -1) gameState.loanRequests.splice(idx, 1);
+
+                const accepted = (Math.random() * 100) <= s.odds;
+                if (accepted) {
+                    gameState.cash = +(gameState.cash - s.req.principal).toFixed(2);
+                    gameState.activeLoans.push({
+                        id: 'L-' + Math.floor(100 + Math.random() * 900),
+                        borrower: s.req.borrower,
+                        rating: s.covenantTier.includes('First-Lien') ? s.req.rating + '+' : s.req.rating,
+                        principal: s.req.principal,
+                        rate: s.agreedRate,
+                        quartersLeft: s.req.quarters
+                    });
+                    gameState.reputation = Math.min(100, gameState.reputation + 2);
+                    playSound('cash');
+                    addLog(`Underwrote ${formatMoney(s.req.principal)} (${s.covenantTier}) facility for ${s.req.borrower} at ${s.agreedRate.toFixed(2)}% APR.`, 'positive');
+                    showToast(`Credit Facility Funded: ${s.req.borrower} (${s.agreedRate.toFixed(2)}%)`, 'success');
+                } else {
+                    playSound('error');
+                    addLog(`${s.req.borrower} declined Dimondman Sachs' pricing/covenant terms and borrowed elsewhere.`, 'negative');
+                    showToast(`Borrower Walked: Terms rejected by ${s.req.borrower}.`, 'error');
+                }
+            }
+
+            closeDealChat();
+            updateUI();
+        }
+
+        function walkAwayFromDeal() {
+            if (!activeChatSession) {
+                closeDealChat();
+                return;
+            }
+            const name = activeChatSession.mode === 'ib' ? activeChatSession.deal.client : activeChatSession.req.borrower;
+            addLog(`Dimondman Sachs passed on ${name} following financial due diligence review.`, 'info');
+            showToast(`Passed on ${name} — Capital Preserved`, 'info');
+            playSound('click');
+            closeDealChat();
+            updateUI();
+        }
+
+        function closeDealChat() {
+            activeChatSession = null;
+            const modal = document.getElementById('dealroom-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function openDealRoom() {
+            if (gameState.ibDeals.length > 0) {
+                openIBDealChat(gameState.ibDeals[0].id, 1.0, 0, 'Standard Pitch');
+            } else if (gameState.loanRequests.length > 0) {
+                openCorpUnderwriteChat(gameState.loanRequests[0].id);
+            } else {
+                generateIBDeals();
+                openIBDealChat(gameState.ibDeals[0].id, 1.0, 0, 'Standard Pitch');
+            }
+        }
+
+        function initTicker() {
+            const headlines = [
+                'FED MINUTES: FOMC signals data-dependent stance on benchmark rates',
+                'M&A WIRE: Global cross-border tech buyouts surge 18% QoQ',
+                'CREDIT DESK: Investment-grade corporate spreads tighten 12 bps',
+                'SOVEREIGN LP FLOWS: Middle East & Asian SWFs increase private credit allocations',
+                'EQUITY CAPITAL MARKETS: Enterprise AI IPO pipeline reaches 3-year high'
+            ];
+            const ticker = document.getElementById('news-ticker');
+            if (!ticker) return;
+            const items = [...headlines, ...headlines].map(h => `<span class="flex items-center gap-2"><span class="text-blue-400">◆</span>${h}</span>`).join('');
+            ticker.innerHTML = items;
+        }
+
+        window.onload = function() {
+            initTicker();
+            generateIBDeals();
+            generateLoanRequests();
+            updateUI();
+        };
+    </script>
+</body>
+</html>
